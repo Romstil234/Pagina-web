@@ -1,0 +1,317 @@
+import { useEffect, useRef, useState } from 'react';
+import { X, Lock, Plus, Trash2, Tag, RotateCcw, Upload, Percent, Eye, EyeOff } from 'lucide-react';
+import type { CategoryName, Product } from '../data';
+import { CATEGORIES } from '../data';
+import { INITIAL_PRODUCTS } from '../store';
+
+interface AdminProps {
+  open: boolean;
+  onClose: () => void;
+  products: Product[];
+  setProducts: (p: Product[]) => void;
+}
+
+type Mode = 'login' | 'panel';
+
+function PinLogin({ onUnlock, onClose }: { onUnlock: () => void; onClose: () => void }) {
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState(false);
+
+  const submit = () => {
+    if (pin === '1234') {
+      onUnlock();
+    } else {
+      setError(true);
+      setPin('');
+      setTimeout(() => setError(false), 1500);
+    }
+  };
+
+  return (
+    <div className="p-6 space-y-4">
+      <div className="w-12 h-12 rounded-full bg-linen border border-peach grid place-items-center text-brand mx-auto">
+        <Lock className="w-5 h-5" />
+      </div>
+      <h3 className="font-display text-xl font-bold text-center">Panel de administración</h3>
+      <p className="text-sm text-mocha text-center">Ingresa el PIN de 4 dígitos para gestionar el catálogo.</p>
+      <input
+        type="password"
+        inputMode="numeric"
+        autoFocus
+        value={pin}
+        onChange={e => {
+          setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+          setError(false);
+        }}
+        onKeyDown={e => e.key === 'Enter' && submit()}
+        placeholder="····"
+        className={`w-full text-center text-2xl tracking-[0.5em] font-bold rounded-xl border-2 bg-bone py-3 focus:outline-none focus:ring-2 focus:ring-brand/40 ${
+          error ? 'border-red-500' : 'border-border'
+        }`}
+      />
+      {error && <p className="text-sm text-red-600 text-center">PIN incorrecto, intenta de nuevo.</p>}
+      <button
+        onClick={submit}
+        className="w-full bg-brand text-white rounded-xl py-3 font-bold hover:bg-brand-light transition-colors"
+      >
+        Ingresar
+      </button>
+      <button onClick={onClose} className="w-full text-sm text-mocha hover:text-espresso">
+        Cancelar
+      </button>
+    </div>
+  );
+}
+
+const EMPTY_DRAFT = {
+  name: '',
+  category: 'Urbano' as CategoryName,
+  price: '',
+  tag: '',
+  image: '',
+  promo: false,
+  promoPrice: '',
+};
+
+function AdminPanel({ products, setProducts, onClose }: Omit<AdminProps, 'open'>) {
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const addProduct = () => {
+    const price = Number(draft.price);
+    if (!draft.name.trim() || !price || price <= 0) return;
+    const p: Product = {
+      id: `adm-${Date.now()}`,
+      name: draft.name.trim(),
+      category: draft.category,
+      price,
+      tag: draft.tag.trim() || undefined,
+      image: draft.image || 'https://images.pexels.com/photos/15258903/pexels-photo-15258903.png?auto=compress&cs=tinysrgb&h=900&w=700',
+      colors: ['Blanco', 'Negro', 'Beige Arena'],
+      size: draft.category,
+      sizes: ['S', 'M', 'L', 'XL'],
+      rating: 4.8,
+      reviews: 0,
+      available: true,
+      promoPrice: draft.promo && Number(draft.promoPrice) > 0 ? Number(draft.promoPrice) : null,
+    };
+    setProducts([p, ...products]);
+    setDraft(EMPTY_DRAFT);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const update = (id: string, patch: Partial<Product>) => {
+    setProducts(products.map(p => (p.id === id ? { ...p, ...patch } : p)));
+  };
+
+  const removeProduct = (id: string) => {
+    setProducts(products.filter(p => p.id !== id));
+  };
+
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setDraft(d => ({ ...d, image: reader.result as string }));
+    reader.readAsDataURL(file);
+  };
+
+  const resetCatalog = () => {
+    setProducts(INITIAL_PRODUCTS);
+    setConfirmReset(false);
+  };
+
+  return (
+    <div className="p-5 space-y-5 overflow-y-auto max-h-[80vh]">
+      <div className="flex items-center justify-between">
+        <h3 className="font-display text-xl font-bold">Gestión de catálogo</h3>
+        <button
+          onClick={resetCatalog}
+          className="flex items-center gap-1.5 text-xs font-semibold text-mocha hover:text-brand transition-colors"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          {confirmReset ? 'Confirmar restauración' : 'Restaurar catálogo inicial'}
+        </button>
+      </div>
+
+      {/* Add product */}
+      <div className="rounded-2xl border border-border bg-bone p-4 space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-mocha flex items-center gap-1.5">
+          <Plus className="w-3.5 h-3.5" /> Agregar nueva camiseta
+        </p>
+        <input
+          value={draft.name}
+          onChange={e => setDraft(d => ({ ...d, name: e.target.value }))}
+          placeholder="Nombre de la camiseta"
+          className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            value={draft.category}
+            onChange={e => setDraft(d => ({ ...d, category: e.target.value as CategoryName }))}
+            className="rounded-xl border border-border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+          >
+            {CATEGORIES.filter(c => c !== 'Todos').map(c => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+          <input
+            value={draft.price}
+            onChange={e => setDraft(d => ({ ...d, price: e.target.value.replace(/\D/g, '') }))}
+            placeholder="Precio COP"
+            inputMode="numeric"
+            className="rounded-xl border border-border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+          />
+        </div>
+        <input
+          value={draft.tag}
+          onChange={e => setDraft(d => ({ ...d, tag: e.target.value }))}
+          placeholder="Etiqueta (opcional, ej: Nueva)"
+          className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+        />
+        <div className="flex gap-2">
+          <input
+            value={draft.image.startsWith('data:') ? 'Imagen cargada desde archivo' : draft.image}
+            onChange={e => setDraft(d => ({ ...d, image: e.target.value }))}
+            placeholder="URL de imagen"
+            readOnly={draft.image.startsWith('data:')}
+            className="flex-1 rounded-xl border border-border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+          />
+          <input ref={fileRef} type="file" accept="image/*" onChange={onFile} className="hidden" id="admin-upload" />
+          <label
+            htmlFor="admin-upload"
+            className="shrink-0 flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 text-sm font-semibold text-mocha hover:text-brand hover:border-brand cursor-pointer transition-colors"
+          >
+            <Upload className="w-4 h-4" /> Archivo
+          </label>
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={draft.promo}
+              onChange={e => setDraft(d => ({ ...d, promo: e.target.checked }))}
+              className="accent-[#E85D04] w-4 h-4"
+            />
+            Activar promo
+          </label>
+          {draft.promo && (
+            <input
+              value={draft.promoPrice}
+              onChange={e => setDraft(d => ({ ...d, promoPrice: e.target.value.replace(/\D/g, '') }))}
+              placeholder="Precio rebajado COP"
+              inputMode="numeric"
+              className="flex-1 rounded-xl border border-border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+            />
+          )}
+        </div>
+        <button
+          onClick={addProduct}
+          disabled={!draft.name.trim() || !Number(draft.price)}
+          className="w-full bg-espresso text-bone rounded-xl py-2.5 text-sm font-bold hover:bg-brand transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          Agregar al catálogo
+        </button>
+      </div>
+
+      {/* Product list */}
+      <div className="space-y-2">
+        {products.map(p => {
+          const hasPromo = p.promoPrice != null && p.promoPrice < p.price;
+          return (
+            <div key={p.id} className="rounded-xl border border-border bg-white p-3 flex gap-3 items-center">
+              <img src={p.image} alt="" className="w-12 h-14 rounded-lg object-cover bg-sand shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm truncate">{p.name}</p>
+                <p className="text-xs text-mocha">{p.category} · ${p.price.toLocaleString('es-CO')} COP</p>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <button
+                    onClick={() => update(p.id, { promoPrice: hasPromo ? null : Math.round(p.price * 0.8) })}
+                    className={`flex items-center gap-1 text-[11px] font-bold rounded-full px-2 py-0.5 transition-colors ${
+                      hasPromo ? 'bg-brand text-white' : 'bg-linen text-brand border border-peach hover:bg-peach/50'
+                    }`}
+                  >
+                    <Percent className="w-3 h-3" /> {hasPromo ? `-${Math.round((1 - p.promoPrice! / p.price) * 100)}% activa` : 'Activar promo -20%'}
+                  </button>
+                  {hasPromo && (
+                    <input
+                      value={p.promoPrice ?? ''}
+                      onChange={e => update(p.id, { promoPrice: Number(e.target.value.replace(/\D/g, '')) || 0 })}
+                      inputMode="numeric"
+                      className="w-24 rounded-lg border border-peach bg-linen px-2 py-0.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand/40"
+                      aria-label={`Precio promocional de ${p.name}`}
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 items-end shrink-0">
+                <button
+                  onClick={() => update(p.id, { available: !p.available })}
+                  className={`flex items-center gap-1 text-[11px] font-bold rounded-full px-2.5 py-1 transition-colors ${
+                    p.available ? 'bg-olive/10 text-olive border border-olive/30' : 'bg-red-50 text-red-600 border border-red-200'
+                  }`}
+                >
+                  {p.available ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                  {p.available ? 'Disponible' : 'No disponible'}
+                </button>
+                <button
+                  onClick={() => removeProduct(p.id)}
+                  className="p-1.5 rounded-lg text-mocha hover:text-red-600 hover:bg-red-50 transition-colors"
+                  aria-label={`Eliminar ${p.name}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="text-xs text-mocha flex items-center gap-1.5 pb-2">
+        <Tag className="w-3.5 h-3.5" /> Los cambios se guardan automáticamente en este dispositivo.
+      </p>
+    </div>
+  );
+}
+
+export default function Admin({ open, onClose, products, setProducts }: AdminProps) {
+  const [mode, setMode] = useState<Mode>('login');
+  const [unlockTick, setUnlockTick] = useState(0);
+
+  useEffect(() => {
+    if (open && !unlockTick) {
+      setMode(sessionStorage.getItem('romstil_admin') === '1' ? 'panel' : 'login');
+    }
+  }, [open, unlockTick]);
+
+  if (!open) return null;
+
+  const unlock = () => {
+    sessionStorage.setItem('romstil_admin', '1');
+    setUnlockTick(t => t + 1);
+    setMode('panel');
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] bg-espresso/60 backdrop-blur-sm grid place-items-center p-4 animate-fade-in" onClick={onClose}>
+      <div
+        className="bg-bone rounded-3xl shadow-soft w-full max-w-md max-h-[90vh] overflow-hidden animate-pop-in relative"
+        onClick={e => e.stopPropagation()}
+      >
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 p-2 rounded-full hover:bg-sand transition-colors z-10"
+          aria-label="Cerrar"
+        >
+          <X className="w-5 h-5" />
+        </button>
+        {mode === 'login' ? (
+          <PinLogin onUnlock={unlock} onClose={onClose} />
+        ) : (
+          <AdminPanel products={products} setProducts={setProducts} onClose={onClose} />
+        )}
+      </div>
+    </div>
+  );
+}
