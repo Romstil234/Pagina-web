@@ -4,7 +4,6 @@ import { fileURLToPath, URL } from 'node:url';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  base: '/Pagina-web/',
   plugins: [react()],
   resolve: {
     alias: {
