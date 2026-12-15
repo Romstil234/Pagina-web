@@ -32,7 +32,8 @@
 - **Deployment**: GitHub Pages at `https://romstil234.github.io/Pagina-web/`. Do NOT set `base` in `vite.config.ts` (breaks Bolt preview); the GitHub Actions workflow (`.github/workflows/deploy.yml`) builds with `npm run build -- --base=/Pagina-web/` on push to `main`, `npm ci`, publishes `dist` via Pages (source = GitHub Actions).
 - Admin panel gated by PIN authentication (PIN not stored in memory).
 - Catalog + admin catalog changes persist in `localStorage`; restore option re-seeds initial data.
-- **Supabase migration (pending application)**: DB access blocked from the current session; SQL prepared as fallback files in project. Schema: `stock` (product_id, color, size S–XL, qty ≥ 0, PK composite, cascade on product delete) and `sales` (channel tienda/web, product ref nullable with product_name snapshot, color, size, qty, unit_price_cop, payment method incl. Efectivo/Nequi/Llave Bre-B/Transferencia/Tarjeta/Otro, note, from_stock, voided flag, created_by auth.uid(), index on sold_at desc). RLS enabled; policies allow all to authenticated users only.
+- **`.env` created** with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (values not stored in memory; `.env` excluded from version control so keys won't reach GitHub). User explicitly instructed "No uses Supabase" in that request — do not act on the connection unless the user later confirms.
+- **Supabase migration (pending, not applied)**: DB access was blocked in an earlier session; SQL exists as fallback files in the project. Schema: `stock` (product_id, color, size S–XL, qty ≥ 0, PK composite, cascade on product delete) and `sales` (channel tienda/web, product ref nullable with product_name snapshot, color, size, qty, unit_price_cop, payment method incl. Efectivo/Nequi/Llave Bre-B/Transferencia/Tarjeta/Otro, note, from_stock, voided flag, created_by auth.uid(), index on sold_at desc). RLS enabled; policies allow all to authenticated users only.
 - Admin data layer (ventas, inventario, resumen) built against Supabase with shared CSV/format module (semicolon-separated, Excel-in-Spanish friendly downloads).
 - **Ventas tab**: register store/web sales with design, color, size, qty, unit price prefilled from current price (promo price if active), payment method, date, note; live stock warning; last 40 sales with two-tap "Anular" (void); Excel download.
 - **Inventario tab**: stock totals, low-stock "Reponer pronto" box, per-design totals, colors × sizes matrix with instant-save +/- buttons; Excel download.
@@ -45,9 +46,9 @@
 
 ## Open questions & assumptions
 
-- Supabase connection blocked in current session: tables not yet created; user must connect Supabase from project settings or run the SQL in the DB editor. App handles disconnection gracefully.
+- Supabase status ambiguous: `.env` credentials exist, but user said "No uses Supabase". Tables may still not exist in that DB; confirm whether the app should actually connect or run fully on localStorage before touching the data layer.
 - Real WhatsApp business number not yet provided.
 - Payment identifiers (Nequi phone, Bre-B key) are demo values; QR codes are stylized, not scannable.
 - Exchange rate COP↔USD source/rate unspecified; currently a fixed assumption.
-- Shipping costs and tax handling undefined; catalog still on localStorage while sales/stock move to Supabase — eventual unification undecided.
+- Shipping costs and tax handling undefined; catalog still on localStorage while sales/stock were being moved to Supabase — eventual unification undecided.
 - GitHub repo must be named `Pagina-web` with Pages source set to GitHub Actions; assumed user will configure this.
