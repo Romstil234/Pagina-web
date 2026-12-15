@@ -5,10 +5,12 @@
 - **Romstil**: Spanish-language (Colombian) e-commerce web app for custom DTF-printed t-shirts.
 - Audiences: retail buyers (catalog + live customizer), wholesale clients (volume quote calculator), and store owner (admin panel).
 - Selling points: durable DTF printing, heavy cotton, no minimum order quantities.
+- Sales channels: web + physical store; admin tracks both.
 
 ## Brand personality & voice
 
 - Warm, editorial, clean; friendly commercial Spanish with WhatsApp-first customer flow.
+- Admin panel designed mobile-first for phone use.
 
 ## Visual design & UX direction
 
@@ -19,27 +21,33 @@
 - DTF studio preview: dedicated `TshirtSilhouette` SVG component (mangas, hombros, cuello, bastas; sombra suave, costuras) fills with the selected base color; front = cuello escotado, back = cuello más alto + costura superior.
 - **Print rendering architecture**: designs render as native SVG elements inside the same `ShirtMockup` SVG, sharing one coordinate system with the garment (no HTML overlay).
   - Placement zones (Pecho Central, Bolsillo Izquierdo, Espalda Completa) are fixed rectangles in SVG viewBox coordinates; designs center mathematically at each zone's center.
-  - A torso-shaped `clipPath` clips all artwork (nothing escapes even at 100% scale).
-  - Text overflow: measured; font size shrinks proportionally if wider than the zone.
-  - Scale slider recalculates width/height/font from zone center (no CSS transforms); image+text stack (image top 70%, text bottom 30%).
+  - A torso-shaped `clipPath` clips all artwork; text overflow shrinks font proportionally; scale recalculates from zone center (no CSS transforms); image+text stack (image top 70%, text bottom 30%).
   - Active zone shows dashed orange guide with note "La línea punteada no aparece en la prenda final".
   - View/placement linkage: Espalda Completa ↔ back view, others ↔ front; toggling one auto-switches the other.
+- Admin panel uses four tabs: Ventas (default), Inventario, Resumen, Catálogo; connection errors show friendly inline notices instead of failing.
 
 ## Decisions, constraints & rationale
 
 - Stack: Vite + React + Tailwind; state via React hooks; no extra UI/icon packages beyond template defaults; `@/` path alias.
-- **Deployment**: site hosted on GitHub Pages at `https://romstil234.github.io/Pagina-web/`. Do NOT set `base` in `vite.config.ts` (it breaks Bolt's local preview); instead the GitHub Actions workflow (`.github/workflows/deploy.yml`) builds with `npm run build -- --base=/Pagina-web/` on push to `main`, installs with `npm ci`, and publishes `dist` via Pages (source = GitHub Actions). Keep `vite.config.ts`, design, features, and Bolt preview config untouched.
-- Admin PIN `1234` gates a management panel: add shirts (name, category, COP price, tag, image via URL or upload), toggle promos with editable sale price, toggle availability, delete, restore initial catalog.
-- Catalog + admin changes persist in `localStorage`; restore option re-seeds initial data.
-- Payments: Nequi (QR, exact amount, copyable phone, WhatsApp receipt), Llave Bre-B (separate QR, key `@ROMSTIL` copy button, WhatsApp confirm), Efectivo (cash on delivery or at shop; WhatsApp order summary).
+- **Deployment**: GitHub Pages at `https://romstil234.github.io/Pagina-web/`. Do NOT set `base` in `vite.config.ts` (breaks Bolt preview); the GitHub Actions workflow (`.github/workflows/deploy.yml`) builds with `npm run build -- --base=/Pagina-web/` on push to `main`, `npm ci`, publishes `dist` via Pages (source = GitHub Actions).
+- Admin panel gated by PIN authentication (PIN not stored in memory).
+- Catalog + admin catalog changes persist in `localStorage`; restore option re-seeds initial data.
+- **Supabase migration (pending application)**: DB access blocked from the current session; SQL prepared as fallback files in project. Schema: `stock` (product_id, color, size S–XL, qty ≥ 0, PK composite, cascade on product delete) and `sales` (channel tienda/web, product ref nullable with product_name snapshot, color, size, qty, unit_price_cop, payment method incl. Efectivo/Nequi/Llave Bre-B/Transferencia/Tarjeta/Otro, note, from_stock, voided flag, created_by auth.uid(), index on sold_at desc). RLS enabled; policies allow all to authenticated users only.
+- Admin data layer (ventas, inventario, resumen) built against Supabase with shared CSV/format module (semicolon-separated, Excel-in-Spanish friendly downloads).
+- **Ventas tab**: register store/web sales with design, color, size, qty, unit price prefilled from current price (promo price if active), payment method, date, note; live stock warning; last 40 sales with two-tap "Anular" (void); Excel download.
+- **Inventario tab**: stock totals, low-stock "Reponer pronto" box, per-design totals, colors × sizes matrix with instant-save +/- buttons; Excel download.
+- **Resumen tab**: totals by period (hoy/semana/mes/todo) in Colombia timezone, big total-sold card, channel breakdown, top sellers/payments/colors/sizes bars.
+- Sell/void flows use DB functions to prevent negative stock.
+- Payments: Nequi (QR, exact amount, copyable phone, WhatsApp receipt), Llave Bre-B (separate QR, copy button, WhatsApp confirm), Efectivo (cash on delivery or at shop; WhatsApp order summary).
 - Wholesale quote: 1–500 units, automatic volume discounts, per-unit + total breakdown, prefilled WhatsApp message.
 - DTF studio: base color, front/back view toggle, image upload via FileReader, custom text with font/ink color, placement, live scale slider, price computed by size/placement, add-to-cart.
-- Customizer print system was rebuilt from HTML overlay to in-SVG rendering to eliminate cross-screen misalignment between design and garment.
+- Customizer print system rebuilt from HTML overlay to in-SVG rendering to eliminate cross-screen misalignment.
 
 ## Open questions & assumptions
 
+- Supabase connection blocked in current session: tables not yet created; user must connect Supabase from project settings or run the SQL in the DB editor. App handles disconnection gracefully.
 - Real WhatsApp business number not yet provided.
 - Payment identifiers (Nequi phone, Bre-B key) are demo values; QR codes are stylized, not scannable.
 - Exchange rate COP↔USD source/rate unspecified; currently a fixed assumption.
-- Shipping costs, tax handling, and order persistence beyond localStorage are undefined.
+- Shipping costs and tax handling undefined; catalog still on localStorage while sales/stock move to Supabase — eventual unification undecided.
 - GitHub repo must be named `Pagina-web` with Pages source set to GitHub Actions; assumed user will configure this.

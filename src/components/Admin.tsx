@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Lock, Plus, Trash2, Tag, RotateCcw, Upload, Percent, Eye, EyeOff } from 'lucide-react';
+import { X, Lock, Plus, Trash2, Tag, RotateCcw, Upload, Percent, Eye, EyeOff, Receipt, Boxes, BarChart3, Shirt as ShirtIcon } from 'lucide-react';
 import type { CategoryName, Product } from '../data';
 import { CATEGORIES } from '../data';
 import { INITIAL_PRODUCTS } from '../store';
+import { isSupabaseConfigured } from '../lib/supabase';
+import SalesTab from './admin/SalesTab';
+import InventoryTab from './admin/InventoryTab';
+import SummaryTab from './admin/SummaryTab';
 
 interface AdminProps {
   open: boolean;
@@ -12,6 +16,14 @@ interface AdminProps {
 }
 
 type Mode = 'login' | 'panel';
+type TabId = 'ventas' | 'inventario' | 'resumen' | 'catalogo';
+
+const TABS: { id: TabId; label: string; icon: typeof Receipt }[] = [
+  { id: 'ventas', label: 'Ventas', icon: Receipt },
+  { id: 'inventario', label: 'Inventario', icon: Boxes },
+  { id: 'resumen', label: 'Resumen', icon: BarChart3 },
+  { id: 'catalogo', label: 'Catálogo', icon: ShirtIcon },
+];
 
 function PinLogin({ onUnlock, onClose }: { onUnlock: () => void; onClose: () => void }) {
   const [pin, setPin] = useState('');
@@ -74,6 +86,7 @@ const EMPTY_DRAFT = {
 };
 
 function AdminPanel({ products, setProducts, onClose }: Omit<AdminProps, 'open'>) {
+  const [tab, setTab] = useState<TabId>('ventas');
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [confirmReset, setConfirmReset] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -124,6 +137,25 @@ function AdminPanel({ products, setProducts, onClose }: Omit<AdminProps, 'open'>
 
   return (
     <div className="p-5 space-y-5 overflow-y-auto max-h-[80vh]">
+      <div role="tablist" aria-label="Secciones del panel" className="grid grid-cols-4 gap-1.5 sticky top-0 bg-bone z-10 pt-1 pb-2">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`flex flex-col items-center gap-1 min-h-[52px] rounded-xl text-[11px] font-bold border transition-colors ${
+              tab === id ? 'bg-espresso text-bone border-espresso' : 'bg-white text-espresso border-border hover:border-brand'
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'catalogo' && (
+      <>
       <div className="flex items-center justify-between">
         <h3 className="font-display text-xl font-bold">Gestión de catálogo</h3>
         <button
@@ -135,7 +167,7 @@ function AdminPanel({ products, setProducts, onClose }: Omit<AdminProps, 'open'>
         </button>
       </div>
 
-      {/* Add product */}
+      {/* Add product (catalog tab content) */}
       <div className="rounded-2xl border border-border bg-bone p-4 space-y-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-mocha flex items-center gap-1.5">
           <Plus className="w-3.5 h-3.5" /> Agregar nueva camiseta
@@ -271,6 +303,12 @@ function AdminPanel({ products, setProducts, onClose }: Omit<AdminProps, 'open'>
       <p className="text-xs text-mocha flex items-center gap-1.5 pb-2">
         <Tag className="w-3.5 h-3.5" /> Los cambios se guardan automáticamente en este dispositivo.
       </p>
+      </>
+      )}
+
+      {tab === 'ventas' && <SalesTab products={products} configured={isSupabaseConfigured} />}
+      {tab === 'inventario' && <InventoryTab products={products} configured={isSupabaseConfigured} />}
+      {tab === 'resumen' && <SummaryTab products={products} configured={isSupabaseConfigured} />}
     </div>
   );
 }
