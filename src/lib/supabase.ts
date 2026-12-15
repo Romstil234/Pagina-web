@@ -1,8 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-
-const url = import.meta.env.VITE_SUPABASE_URL;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-export const isSupabaseConfigured = Boolean(url && anonKey);
-
-export const supabase = url && anonKey ? createClient(url, anonKey) : null;
+export const supabase = createClient(
+  'https://gkrahkqxaqhzsxetranf.supabase.co',
+  'sb_publishable_c0T138L4-gW55CjxzosItg_haTwa9N9'
+);

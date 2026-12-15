@@ -3,7 +3,7 @@ import { X, Lock, LogOut, Mail, Plus, Trash2, Tag, RotateCcw, Upload, Percent, E
 import type { CategoryName, Product } from '../data';
 import { CATEGORIES } from '../data';
 import { INITIAL_PRODUCTS } from '../store';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import SalesTab from './admin/SalesTab';
 import InventoryTab from './admin/InventoryTab';
 import SummaryTab from './admin/SummaryTab';
@@ -338,9 +338,9 @@ function AdminPanel({ products, setProducts, onSignOut }: AdminPanelProps) {
       </>
       )}
 
-      {tab === 'ventas' && <SalesTab products={products} configured={isSupabaseConfigured} />}
-      {tab === 'inventario' && <InventoryTab products={products} configured={isSupabaseConfigured} />}
-      {tab === 'resumen' && <SummaryTab products={products} configured={isSupabaseConfigured} />}
+      {tab === 'ventas' && <SalesTab products={products} configured={true} />}
+      {tab === 'inventario' && <InventoryTab products={products} configured={true} />}
+      {tab === 'resumen' && <SummaryTab products={products} configured={true} />}
 
       <button
         onClick={onSignOut}
