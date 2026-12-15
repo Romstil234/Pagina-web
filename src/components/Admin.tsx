@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Lock, Plus, Trash2, Tag, RotateCcw, Upload, Percent, Eye, EyeOff, Receipt, Boxes, BarChart3, Shirt as ShirtIcon } from 'lucide-react';
+import { X, Lock, LogOut, Mail, Plus, Trash2, Tag, RotateCcw, Upload, Percent, Eye, EyeOff, Receipt, Boxes, BarChart3, Shirt as ShirtIcon } from 'lucide-react';
 import type { CategoryName, Product } from '../data';
 import { CATEGORIES } from '../data';
 import { INITIAL_PRODUCTS } from '../store';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import SalesTab from './admin/SalesTab';
 import InventoryTab from './admin/InventoryTab';
 import SummaryTab from './admin/SummaryTab';
@@ -13,6 +13,13 @@ interface AdminProps {
   onClose: () => void;
   products: Product[];
   setProducts: (p: Product[]) => void;
+}
+
+interface AdminPanelProps {
+  products: Product[];
+  setProducts: (p: Product[]) => void;
+  onClose: () => void;
+  onSignOut: () => void;
 }
 
 type Mode = 'login' | 'panel';
@@ -25,18 +32,26 @@ const TABS: { id: TabId; label: string; icon: typeof Receipt }[] = [
   { id: 'catalogo', label: 'Catálogo', icon: ShirtIcon },
 ];
 
-function PinLogin({ onUnlock, onClose }: { onUnlock: () => void; onClose: () => void }) {
-  const [pin, setPin] = useState('');
-  const [error, setError] = useState(false);
+function EmailLogin({ onUnlock, onClose }: { onUnlock: () => void; onClose: () => void }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const submit = () => {
-    if (pin === '1234') {
-      onUnlock();
-    } else {
-      setError(true);
-      setPin('');
-      setTimeout(() => setError(false), 1500);
+  const submit = async () => {
+    if (!supabase) {
+      setError('La base de datos no está conectada a este proyecto todavía.');
+      return;
     }
+    setLoading(true);
+    setError(null);
+    const { error: err } = await supabase.auth.signInWithPassword({ email, password });
+    setLoading(false);
+    if (err) {
+      setError('Correo o contraseña incorrectos');
+      return;
+    }
+    onUnlock();
   };
 
   return (
@@ -45,28 +60,45 @@ function PinLogin({ onUnlock, onClose }: { onUnlock: () => void; onClose: () => 
         <Lock className="w-5 h-5" />
       </div>
       <h3 className="font-display text-xl font-bold text-center">Panel de administración</h3>
-      <p className="text-sm text-mocha text-center">Ingresa el PIN de 4 dígitos para gestionar el catálogo.</p>
-      <input
-        type="password"
-        inputMode="numeric"
-        autoFocus
-        value={pin}
-        onChange={e => {
-          setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
-          setError(false);
-        }}
-        onKeyDown={e => e.key === 'Enter' && submit()}
-        placeholder="····"
-        className={`w-full text-center text-2xl tracking-[0.5em] font-bold rounded-xl border-2 bg-bone py-3 focus:outline-none focus:ring-2 focus:ring-brand/40 ${
-          error ? 'border-red-500' : 'border-border'
-        }`}
-      />
-      {error && <p className="text-sm text-red-600 text-center">PIN incorrecto, intenta de nuevo.</p>}
+      <p className="text-sm text-mocha text-center">Ingresa con tu cuenta de administrador.</p>
+      <div>
+        <label htmlFor="admin-email" className="block text-xs font-semibold text-mocha mb-1">Correo</label>
+        <input
+          id="admin-email"
+          type="email"
+          autoComplete="email"
+          autoFocus
+          value={email}
+          onChange={e => { setEmail(e.target.value); setError(null); }}
+          onKeyDown={e => e.key === 'Enter' && submit()}
+          placeholder="admin@romstil.co"
+          className={`w-full rounded-xl border-2 bg-bone px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-brand/40 ${
+            error ? 'border-red-400' : 'border-border'
+          }`}
+        />
+      </div>
+      <div>
+        <label htmlFor="admin-password" className="block text-xs font-semibold text-mocha mb-1">Contraseña</label>
+        <input
+          id="admin-password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={e => { setPassword(e.target.value); setError(null); }}
+          onKeyDown={e => e.key === 'Enter' && submit()}
+          placeholder="••••••••"
+          className={`w-full rounded-xl border-2 bg-bone px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-brand/40 ${
+            error ? 'border-red-400' : 'border-border'
+          }`}
+        />
+      </div>
+      {error && <p className="text-sm text-red-600 text-center">{error}</p>}
       <button
         onClick={submit}
-        className="w-full bg-brand text-white rounded-xl py-3 font-bold hover:bg-brand-light transition-colors"
+        disabled={loading || !email || !password}
+        className="w-full min-h-[48px] bg-brand text-white rounded-xl py-3 font-bold hover:bg-brand-light transition-colors disabled:opacity-50"
       >
-        Ingresar
+        {loading ? 'Ingresando…' : 'Ingresar'}
       </button>
       <button onClick={onClose} className="w-full text-sm text-mocha hover:text-espresso">
         Cancelar
@@ -85,7 +117,7 @@ const EMPTY_DRAFT = {
   promoPrice: '',
 };
 
-function AdminPanel({ products, setProducts, onClose }: Omit<AdminProps, 'open'>) {
+function AdminPanel({ products, setProducts, onSignOut }: AdminPanelProps) {
   const [tab, setTab] = useState<TabId>('ventas');
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -309,26 +341,40 @@ function AdminPanel({ products, setProducts, onClose }: Omit<AdminProps, 'open'>
       {tab === 'ventas' && <SalesTab products={products} configured={isSupabaseConfigured} />}
       {tab === 'inventario' && <InventoryTab products={products} configured={isSupabaseConfigured} />}
       {tab === 'resumen' && <SummaryTab products={products} configured={isSupabaseConfigured} />}
+
+      <button
+        onClick={onSignOut}
+        className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl border border-border bg-white text-espresso font-bold hover:border-brand hover:text-brand transition-colors"
+      >
+        <LogOut className="w-4 h-4" /> Cerrar sesión
+      </button>
     </div>
   );
 }
 
 export default function Admin({ open, onClose, products, setProducts }: AdminProps) {
-  const [mode, setMode] = useState<Mode>('login');
-  const [unlockTick, setUnlockTick] = useState(0);
+  const [mode, setMode] = useState<Mode | null>(null);
 
+  // Track the Supabase session: keep the panel open across reloads and on sign-out.
   useEffect(() => {
-    if (open && !unlockTick) {
-      setMode(sessionStorage.getItem('romstil_admin') === '1' ? 'panel' : 'login');
+    if (!supabase) {
+      setMode('login');
+      return;
     }
-  }, [open, unlockTick]);
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setMode(session ? 'panel' : 'login');
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setMode(session ? 'panel' : 'login');
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
-  if (!open) return null;
+  if (!open || mode === null) return null;
 
-  const unlock = () => {
-    sessionStorage.setItem('romstil_admin', '1');
-    setUnlockTick(t => t + 1);
-    setMode('panel');
+  const signOut = async () => {
+    if (supabase) await supabase.auth.signOut();
+    setMode('login');
   };
 
   return (
@@ -345,9 +391,9 @@ export default function Admin({ open, onClose, products, setProducts }: AdminPro
           <X className="w-5 h-5" />
         </button>
         {mode === 'login' ? (
-          <PinLogin onUnlock={unlock} onClose={onClose} />
+          <EmailLogin onUnlock={() => setMode('panel')} onClose={onClose} />
         ) : (
-          <AdminPanel products={products} setProducts={setProducts} onClose={onClose} />
+          <AdminPanel products={products} setProducts={setProducts} onClose={onClose} onSignOut={signOut} />
         )}
       </div>
     </div>

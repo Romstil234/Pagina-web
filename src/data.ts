@@ -93,7 +93,6 @@ export const USD_RATE = 4000;
 export const WHATSAPP_NUMBER = '573001234567';
 export const NEQUI_PHONE = '300 123 4567';
 export const BREB_KEY = '@ROMSTIL';
-export const ADMIN_PIN = '1234';
 
 export function formatPrice(cop: number, currency: Currency): string {
   if (currency === 'USD') {

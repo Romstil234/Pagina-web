@@ -30,9 +30,12 @@
 
 - Stack: Vite + React + Tailwind; state via React hooks; no extra UI/icon packages beyond template defaults; `@/` path alias.
 - **Deployment**: GitHub Pages at `https://romstil234.github.io/Pagina-web/`. Do NOT set `base` in `vite.config.ts` (breaks Bolt preview); the GitHub Actions workflow (`.github/workflows/deploy.yml`) builds with `npm run build -- --base=/Pagina-web/` on push to `main`, `npm ci`, publishes `dist` via Pages (source = GitHub Actions).
-- Admin panel gated by PIN authentication (PIN not stored in memory).
+- **Admin auth now via Supabase Auth** (replaced the old PIN login, which was fully removed from the code):
+  - `src/lib/supabase.ts` exports a shared `supabase` client reading `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` from `.env` (credentials never hardcoded).
+  - Login form uses `supabase.auth.signInWithPassword`; on bad credentials shows "Correo o contraseña incorrectos".
+  - Session persistence via `getSession` on load + `onAuthStateChange` listener; "Cerrar sesión" calls `signOut`.
+  - No signup option: the admin user is expected to already exist in Supabase.
 - Catalog + admin catalog changes persist in `localStorage`; restore option re-seeds initial data.
-- **`.env` created** with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (values not stored in memory; `.env` excluded from version control so keys won't reach GitHub). User explicitly instructed "No uses Supabase" in that request — do not act on the connection unless the user later confirms.
 - **Supabase migration (pending, not applied)**: DB access was blocked in an earlier session; SQL exists as fallback files in the project. Schema: `stock` (product_id, color, size S–XL, qty ≥ 0, PK composite, cascade on product delete) and `sales` (channel tienda/web, product ref nullable with product_name snapshot, color, size, qty, unit_price_cop, payment method incl. Efectivo/Nequi/Llave Bre-B/Transferencia/Tarjeta/Otro, note, from_stock, voided flag, created_by auth.uid(), index on sold_at desc). RLS enabled; policies allow all to authenticated users only.
 - Admin data layer (ventas, inventario, resumen) built against Supabase with shared CSV/format module (semicolon-separated, Excel-in-Spanish friendly downloads).
 - **Ventas tab**: register store/web sales with design, color, size, qty, unit price prefilled from current price (promo price if active), payment method, date, note; live stock warning; last 40 sales with two-tap "Anular" (void); Excel download.
@@ -46,7 +49,8 @@
 
 ## Open questions & assumptions
 
-- Supabase status ambiguous: `.env` credentials exist, but user said "No uses Supabase". Tables may still not exist in that DB; confirm whether the app should actually connect or run fully on localStorage before touching the data layer.
+- Earlier "No uses Supabase" instruction has been superseded: the user explicitly requested Supabase setup and auth integration. Tables may still not exist in that DB; confirm they're created before assuming admin data layer works end-to-end.
+- Admin account existence in Supabase assumed (user stated it exists); login will fail until it and the tables are created.
 - Real WhatsApp business number not yet provided.
 - Payment identifiers (Nequi phone, Bre-B key) are demo values; QR codes are stylized, not scannable.
 - Exchange rate COP↔USD source/rate unspecified; currently a fixed assumption.
