@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Lock, LogOut, Mail, Plus, Trash2, Tag, RotateCcw, Upload, Percent, Eye, EyeOff, Receipt, Boxes, BarChart3, Shirt as ShirtIcon } from 'lucide-react';
+import { X, Lock, LogOut, Mail, Plus, Trash2, Tag, RotateCcw, Upload, Percent, Eye, EyeOff, Receipt, Boxes, BarChart3, Shirt as ShirtIcon, FileText, FileCheck2, RefreshCw } from 'lucide-react';
 import type { CategoryName, Product } from '../data';
 import { CATEGORIES } from '../data';
 import { INITIAL_PRODUCTS } from '../store';
@@ -23,14 +23,153 @@ interface AdminPanelProps {
 }
 
 type Mode = 'login' | 'panel';
-type TabId = 'ventas' | 'inventario' | 'resumen' | 'catalogo';
+type TabId = 'ventas' | 'inventario' | 'resumen' | 'catalogo' | 'certificado';
 
 const TABS: { id: TabId; label: string; icon: typeof Receipt }[] = [
   { id: 'ventas', label: 'Ventas', icon: Receipt },
   { id: 'inventario', label: 'Inventario', icon: Boxes },
   { id: 'resumen', label: 'Resumen', icon: BarChart3 },
   { id: 'catalogo', label: 'Catálogo', icon: ShirtIcon },
+  { id: 'certificado', label: 'Certificado', icon: FileText },
 ];
+
+const CERT_PATH = 'certificado-bancario.pdf';
+
+function CertificateTab() {
+  const [exists, setExists] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const checkExists = () => {
+    supabase.storage
+      .from('certificados')
+      .list('', { search: CERT_PATH })
+      .then(({ data, error }) => {
+        if (error) {
+          setExists(null);
+          setNotice({ type: 'error', text: 'No se pudo verificar el certificado. Intenta de nuevo.' });
+          return;
+        }
+        setExists(!!data && data.some(f => f.name === CERT_PATH));
+      })
+      .catch(() => {
+        setExists(null);
+        setNotice({ type: 'error', text: 'No se pudo verificar el certificado. Intenta de nuevo.' });
+      });
+  };
+
+  useEffect(() => {
+    checkExists();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const upload = async (file: File) => {
+    setBusy(true);
+    setNotice(null);
+    const { error } = await supabase.storage
+      .from('certificados')
+      .upload(CERT_PATH, file, { contentType: 'application/pdf', upsert: true });
+    setBusy(false);
+    if (error) {
+      setNotice({ type: 'error', text: 'No se pudo subir el PDF. Verifica que sea un archivo PDF válido.' });
+      return;
+    }
+    setNotice({ type: 'ok', text: 'Certificado actualizado. Los clientes ya pueden descargarlo.' });
+    setExists(true);
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setNotice(null);
+    const { error } = await supabase.storage.from('certificados').remove([CERT_PATH]);
+    setBusy(false);
+    if (error) {
+      setNotice({ type: 'error', text: 'No se pudo eliminar el certificado. Intenta de nuevo.' });
+      return;
+    }
+    setExists(false);
+    setNotice({ type: 'ok', text: 'Certificado eliminado.' });
+  };
+
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) upload(file);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  return (
+    <div className="space-y-4">
+      <h3 className="font-display text-xl font-bold">Certificado bancario</h3>
+      <p className="text-sm text-mocha">
+        Sube el certificado bancario de la empresa en PDF. Los clientes empresa podrán descargarlo
+        desde el carrito al hacer su pedido.
+      </p>
+
+      <div className="rounded-2xl border border-border bg-white p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          {exists === null ? (
+            <p className="text-sm text-mocha">Verificando certificado…</p>
+          ) : exists ? (
+            <p className="text-sm font-semibold text-olive flex items-center gap-1.5">
+              <FileCheck2 className="w-4 h-4" /> Certificado cargado
+            </p>
+          ) : (
+            <p className="text-sm font-semibold text-mocha flex items-center gap-1.5">
+              <FileText className="w-4 h-4" /> Aún no hay certificado subido
+            </p>
+          )}
+        </div>
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/pdf"
+          onChange={onFile}
+          disabled={busy}
+          className="hidden"
+          id="cert-upload"
+        />
+        <label
+          htmlFor="cert-upload"
+          className={`flex items-center justify-center gap-2 w-full rounded-xl py-2.5 text-sm font-bold transition-colors ${
+            busy
+              ? 'bg-mocha/30 text-bone cursor-wait'
+              : exists
+                ? 'bg-espresso text-bone hover:bg-brand cursor-pointer'
+                : 'bg-brand text-white hover:bg-brand-light cursor-pointer'
+          }`}
+        >
+          {busy ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+          {busy ? 'Procesando…' : exists ? 'Reemplazar certificado (PDF)' : 'Subir certificado (PDF)'}
+        </label>
+
+        {exists && (
+          <div className="flex gap-2">
+            <a
+              href={supabase.storage.from('certificados').getPublicUrl(CERT_PATH).data.publicUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-border bg-bone py-2 text-sm font-semibold text-espresso hover:border-brand hover:text-brand transition-colors"
+            >
+              <FileText className="w-4 h-4" /> Ver PDF actual
+            </a>
+            <button
+              onClick={remove}
+              disabled={busy}
+              className="flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
+            >
+              <Trash2 className="w-4 h-4" /> Eliminar
+            </button>
+          </div>
+        )}
+      </div>
+
+      {notice && (
+        <p className={`text-sm ${notice.type === 'ok' ? 'text-olive' : 'text-red-600'}`}>{notice.text}</p>
+      )}
+    </div>
+  );}
 
 function EmailLogin({ onUnlock, onClose }: { onUnlock: () => void; onClose: () => void }) {
   const [email, setEmail] = useState('');
@@ -169,7 +308,7 @@ function AdminPanel({ products, setProducts, onSignOut }: AdminPanelProps) {
 
   return (
     <div className="p-5 space-y-5 overflow-y-auto max-h-[80vh]">
-      <div role="tablist" aria-label="Secciones del panel" className="grid grid-cols-4 gap-1.5 sticky top-0 bg-bone z-10 pt-1 pb-2">
+      <div role="tablist" aria-label="Secciones del panel" className="grid grid-cols-5 gap-1.5 sticky top-0 bg-bone z-10 pt-1 pb-2">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -341,6 +480,7 @@ function AdminPanel({ products, setProducts, onSignOut }: AdminPanelProps) {
       {tab === 'ventas' && <SalesTab products={products} configured={true} />}
       {tab === 'inventario' && <InventoryTab products={products} configured={true} />}
       {tab === 'resumen' && <SummaryTab products={products} configured={true} />}
+      {tab === 'certificado' && <CertificateTab />}
 
       <button
         onClick={onSignOut}

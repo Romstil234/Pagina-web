@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { X, Trash2, Minus, Plus, Copy, Check, MessageCircle, Banknote, Smartphone, KeyRound, Building2, Shirt as ShirtIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { X, Trash2, Minus, Plus, Copy, Check, MessageCircle, Banknote, Smartphone, KeyRound, Building2, Shirt as ShirtIcon, Download, FileText, Briefcase } from 'lucide-react';
 import type { CartItem, Currency } from '../data';
 import { BREB_KEY, NEQUI_PHONE, SHIRT_COLORS, formatPrice, whatsappLink } from '../data';
+import { supabase } from '../lib/supabase';
 import QRCode from './QRCode';
 
 type PayMethod = 'nequi' | 'breb' | 'efectivo';
@@ -38,9 +39,38 @@ function CopyButton({ value }: { value: string }) {
 
 export default function Cart({ open, onClose, items, currency, subtotal, setQty, remove, clear }: CartProps) {
   const [method, setMethod] = useState<PayMethod>('nequi');
+  const [isCompany, setIsCompany] = useState(false);
+  const [companyName, setCompanyName] = useState('');
+  const [companyNit, setCompanyNit] = useState('');
+  const [certExists, setCertExists] = useState(false);
+  const CERT_PATH = 'certificado-bancario.pdf';
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    supabase.storage
+      .from('certificados')
+      .list('', { search: CERT_PATH })
+      .then(({ data }) => {
+        if (active) setCertExists(!!data && data.some(f => f.name === CERT_PATH));
+      })
+      .catch(() => {
+        if (active) setCertExists(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  const companyLines =
+    isCompany && companyName.trim() && companyNit.trim()
+      ? `\n\nDatos de empresa:\n- Razón social: ${companyName.trim()}\n- NIT: ${companyNit.trim()}`
+      : '';
 
   const orderLines = items.map(i => `• ${i.qty} x ${i.name} (${i.detail}) — ${formatPrice(i.price * i.qty, 'COP')} COP`).join('\n');
-  const summary = `Hola Romstil, quiero hacer este pedido:\n${orderLines}\n\nSubtotal: ${formatPrice(subtotal, 'COP')} COP`;
+  const summary = `Hola Romstil, quiero hacer este pedido:\n${orderLines}\n\nSubtotal: ${formatPrice(subtotal, 'COP')} COP${companyLines}`;
+
+  const companyValid = !isCompany || (companyName.trim().length > 0 && companyNit.trim().length > 0);
 
   const methods: { id: PayMethod; label: string; icon: typeof Smartphone }[] = [
     { id: 'nequi', label: 'Nequi', icon: Smartphone },
@@ -127,6 +157,81 @@ export default function Cart({ open, onClose, items, currency, subtotal, setQty,
               <div className="flex items-center justify-between">
                 <span className="text-sm text-mocha">Subtotal</span>
                 <span className="font-display text-2xl font-bold">{formatPrice(subtotal, currency)}</span>
+              </div>
+
+              <div className="rounded-2xl bg-linen border border-peach p-4 space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-mocha">Datos de envío</p>
+                <label className="flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isCompany}
+                    onChange={e => setIsCompany(e.target.checked)}
+                    className="w-4 h-4 accent-[#E85D04]"
+                  />
+                  <Briefcase className="w-4 h-4 text-brand" />
+                  Soy empresa (necesito factura o certificado bancario)
+                </label>
+
+                {isCompany && (
+                  <div className="space-y-2.5 animate-fade-in">
+                    <div>
+                      <label htmlFor="razon-social" className="block text-xs font-semibold text-mocha mb-1">
+                        Razón social <span className="text-brand">*</span>
+                      </label>
+                      <input
+                        id="razon-social"
+                        type="text"
+                        required
+                        value={companyName}
+                        onChange={e => setCompanyName(e.target.value)}
+                        placeholder="Nombre legal de la empresa"
+                        className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="nit" className="block text-xs font-semibold text-mocha mb-1">
+                        NIT <span className="text-brand">*</span>
+                      </label>
+                      <input
+                        id="nit"
+                        type="text"
+                        required
+                        value={companyNit}
+                        onChange={e => setCompanyNit(e.target.value)}
+                        placeholder="Ej: 900.123.456-7"
+                        className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand"
+                      />
+                    </div>
+
+                    {companyValid ? (
+                      certExists ? (
+                        <a
+                          href={supabase.storage.from('certificados').getPublicUrl(CERT_PATH).data.publicUrl}
+                          download="certificado-bancario-romstil.pdf"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold bg-espresso text-bone hover:bg-brand transition-colors"
+                        >
+                          <Download className="w-4 h-4" /> Descargar certificado bancario
+                        </a>
+                      ) : (
+                        <a
+                          href={whatsappLink('Hola Romstil, soy cliente empresa y necesito el certificado bancario.')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold bg-espresso text-bone hover:bg-brand transition-colors"
+                        >
+                          <MessageCircle className="w-4 h-4" /> Solicítalo por WhatsApp
+                        </a>
+                      )
+                    ) : (
+                      <p className="text-xs text-mocha flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                        Completa razón social y NIT para obtener el certificado bancario.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
