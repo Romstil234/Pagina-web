@@ -1,11 +1,12 @@
+export type ShirtColorName = 'Blanco' | 'Beige Arena' | 'Naranja' | 'Negro' | 'Café Tostado' | 'Verde Oliva';
 export type Size = 'S' | 'M' | 'L' | 'XL';
 export type CategoryName = 'Urbano' | 'Minimalista' | 'Anime / Geek' | 'Retro' | 'Personalizables';
 export type Currency = 'COP' | 'USD';
 
 export interface ShirtColor {
-  id: string;
-  name: string;
+  name: ShirtColorName;
   hex: string;
+  dark?: boolean;
 }
 
 export interface Product {
@@ -15,7 +16,7 @@ export interface Product {
   price: number; // COP
   tag?: string;
   image: string;
-  colors: string[]; // color names, ordered; first one is the default selection
+  colors: ShirtColorName[];
   size: string; // small size hint for tag
   sizes: Size[];
   rating: number;
@@ -24,12 +25,6 @@ export interface Product {
   promoPrice?: number | null;
 }
 
-/** What the homepage top section shows: default design, a featured product, or a promo banner. */
-export type HeroConfig =
-  | { mode: 'default' }
-  | { mode: 'producto'; productId: string }
-  | { mode: 'promocion'; image: string; title: string; text: string };
-
 export interface CartItem {
   key: string;
   name: string;
@@ -37,9 +32,31 @@ export interface CartItem {
   price: number; // COP
   qty: number;
   image?: string;
-  preview?: string; // rendered snapshot of the customized design (data URL)
-  mockup?: { base: string; image?: string; text: string; font: string; ink: string };
+  mockup?: { base: ShirtColorName; image?: string; text: string; font: string; ink: string };
 }
+
+export interface DTFPlacement {
+  id: string;
+  label: string;
+  factor: number;
+  maxPct: number;
+  topPct: number;
+  leftPct: number;
+  translate: string;
+}
+
+export const SHIRT_COLORS: Record<ShirtColorName, ShirtColor> = {
+  'Blanco': { name: 'Blanco', hex: '#F5F2EA', dark: false },
+  'Beige Arena': { name: 'Beige Arena', hex: '#E8DCC6', dark: false },
+  'Naranja': { name: 'Naranja', hex: '#E85D04', dark: true },
+  'Negro': { name: 'Negro', hex: '#231F1A', dark: true },
+  'Café Tostado': { name: 'Café Tostado', hex: '#7A5637', dark: true },
+  'Verde Oliva': { name: 'Verde Oliva', hex: '#6B705C', dark: true },
+};
+
+export const ALL_SIZES: Size[] = ['S', 'M', 'L', 'XL'];
+
+export const CATEGORIES = ['Todos', 'Urbano', 'Minimalista', 'Anime / Geek', 'Retro', 'Personalizables'] as const;
 
 // Print zones as fractions of the shirt SVG viewBox (400 x 440).
 // The design is rendered inside the SVG itself, centered on each zone.
@@ -72,10 +89,6 @@ export const DTF_FONTS = [
 
 export const INK_COLORS = ['#2C241E', '#E85D04', '#F48C06', '#F5F2EA', '#6B705C', '#7A5637'];
 
-export const ALL_SIZES: Size[] = ['S', 'M', 'L', 'XL'];
-
-export const CATEGORIES = ['Todos', 'Urbano', 'Minimalista', 'Anime / Geek', 'Retro', 'Personalizables'] as const;
-
 export const USD_RATE = 4000;
 export const WHATSAPP_NUMBER = '573001234567';
 export const NEQUI_PHONE = '300 123 4567';
@@ -91,14 +104,4 @@ export function formatPrice(cop: number, currency: Currency): string {
 
 export function whatsappLink(message: string): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
-}
-
-/** Perceived luminance of a hex color: true when white text reads better on it. */
-export function hexIsDark(hex: string): boolean {
-  const clean = hex.replace('#', '');
-  const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
-  const r = parseInt(full.slice(0, 2), 16) || 0;
-  const g = parseInt(full.slice(2, 4), 16) || 0;
-  const b = parseInt(full.slice(4, 6), 16) || 0;
-  return 0.299 * r + 0.587 * g + 0.114 * b < 140;
 }

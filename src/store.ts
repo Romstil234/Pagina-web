@@ -1,16 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { HeroConfig, Product, ShirtColor } from './data';
-import { fetchCatalog, fetchColors, fetchSetting } from './lib/adminApi';
-import type { ColorRow } from './lib/adminApi';
+import { useEffect, useState } from 'react';
+import type { Product } from './data';
 
-export const DEFAULT_HERO: HeroConfig = { mode: 'default' };
-
-export const FALLBACK_COLORS: ShirtColor[] = [
-  { id: 'c-negro', name: 'Negro', hex: '#111111' },
-  { id: 'c-blanco', name: 'Blanco', hex: '#FFFFFF' },
-  { id: 'c-hueso', name: 'Blanco Hueso', hex: '#F2EDE3' },
-  { id: 'c-rojo', name: 'Rojo', hex: '#C1121F' },
-];
+const STORAGE_KEY = 'romstil_catalog_v1';
 
 export const INITIAL_PRODUCTS: Product[] = [
   {
@@ -21,7 +12,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     promoPrice: 59900,
     tag: 'Más vendida',
     image: 'https://images.pexels.com/photos/15258903/pexels-photo-15258903.png?auto=compress&cs=tinysrgb&h=900&w=700',
-    colors: ['Negro', 'Blanco Hueso', 'Rojo'],
+    colors: ['Beige Arena', 'Negro', 'Naranja'],
     size: 'Urbano',
     sizes: ['S', 'M', 'L', 'XL'],
     rating: 4.9,
@@ -34,7 +25,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Urbano',
     price: 79900,
     image: 'https://images.pexels.com/photos/13020610/pexels-photo-13020610.jpeg?auto=compress&cs=tinysrgb&h=900&w=700',
-    colors: ['Negro', 'Rojo'],
+    colors: ['Negro', 'Verde Oliva'],
     size: 'Urbano',
     sizes: ['M', 'L', 'XL'],
     rating: 4.8,
@@ -47,7 +38,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Minimalista',
     price: 69900,
     image: 'https://images.pexels.com/photos/16770638/pexels-photo-16770638.jpeg?auto=compress&cs=tinysrgb&h=900&w=700',
-    colors: ['Blanco', 'Blanco Hueso'],
+    colors: ['Blanco', 'Beige Arena', 'Café Tostado'],
     size: 'Minimalista',
     sizes: ['S', 'M', 'L', 'XL'],
     rating: 4.7,
@@ -60,7 +51,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     category: 'Anime / Geek',
     price: 82900,
     image: 'https://images.pexels.com/photos/12990935/pexels-photo-12990935.jpeg?auto=compress&cs=tinysrgb&h=900&w=700',
-    colors: ['Negro', 'Blanco', 'Rojo'],
+    colors: ['Blanco', 'Negro', 'Naranja'],
     size: 'Geek',
     sizes: ['S', 'M', 'L'],
     rating: 5.0,
@@ -74,7 +65,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     price: 77900,
     promoPrice: 64900,
     image: 'https://images.pexels.com/photos/33755033/pexels-photo-33755033.jpeg?auto=compress&cs=tinysrgb&h=900&w=700',
-    colors: ['Blanco Hueso', 'Negro'],
+    colors: ['Café Tostado', 'Beige Arena'],
     size: 'Retro',
     sizes: ['M', 'L', 'XL'],
     rating: 4.6,
@@ -88,7 +79,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     price: 84900,
     tag: 'Hecha por ti',
     image: 'https://images.pexels.com/photos/32587147/pexels-photo-32587147.png?auto=compress&cs=tinysrgb&h=900&w=700',
-    colors: ['Negro', 'Blanco', 'Blanco Hueso', 'Rojo'],
+    colors: ['Blanco', 'Beige Arena', 'Negro', 'Naranja', 'Café Tostado', 'Verde Oliva'],
     size: 'Personalizable',
     sizes: ['S', 'M', 'L', 'XL'],
     rating: 4.9,
@@ -97,57 +88,29 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
 ];
 
-export interface StoreData {
-  products: Product[];
-  setProducts: (p: Product[]) => void;
-  colors: ShirtColor[];
-  setColors: (c: ShirtColor[]) => void;
-  hero: HeroConfig;
-  setHero: (h: HeroConfig) => void;
-  loading: boolean;
-  error: string | null;
-  /** Refetches everything from Supabase (used after admin sign-in). */
-  reload: () => Promise<void>;
+function isValidProduct(p: unknown): p is Product {
+  if (!p || typeof p !== 'object') return false;
+  const obj = p as Record<string, unknown>;
+  return typeof obj.id === 'string' && typeof obj.name === 'string' && typeof obj.price === 'number';
 }
 
-export function useStore(): StoreData {
-  const [products, setProductsState] = useState<Product[]>(INITIAL_PRODUCTS);
-  const [colors, setColorsState] = useState<ShirtColor[]>(FALLBACK_COLORS);
-  const [hero, setHeroState] = useState<HeroConfig>(DEFAULT_HERO);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const loaded = useRef(false);
+export function loadProducts(): Product[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return INITIAL_PRODUCTS;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return INITIAL_PRODUCTS;
+    const valid = parsed.filter(isValidProduct);
+    return valid.length > 0 ? valid : INITIAL_PRODUCTS;
+  } catch {
+    return INITIAL_PRODUCTS;
+  }
+}
 
-  const reload = useCallback(async () => {
-    try {
-      const [dbProducts, colorRows, heroSetting] = await Promise.all([
-        fetchCatalog(),
-        fetchColors(),
-        fetchSetting<HeroConfig>('portada'),
-      ]);
-      if (dbProducts.length > 0) setProductsState(dbProducts);
-      if (colorRows.length > 0) {
-        setColorsState(colorRows.map((r: ColorRow) => ({ id: r.id, name: r.name, hex: r.hex })));
-      }
-      if (heroSetting) setHeroState(heroSetting);
-      setError(null);
-    } catch {
-      setError('No se pudo cargar el catálogo desde la base de datos. Se muestran los datos de ejemplo.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+export function useProducts() {
+  const [products, setProducts] = useState<Product[]>(() => loadProducts());
   useEffect(() => {
-    if (loaded.current) return;
-    loaded.current = true;
-    reload();
-  }, [reload]);
-
-  // Local setters: the admin panel calls these, then persists through adminApi.
-  const setProducts = useCallback((p: Product[]) => setProductsState(p), []);
-  const setColors = useCallback((c: ShirtColor[]) => setColorsState(c), []);
-  const setHero = useCallback((h: HeroConfig) => setHeroState(h), []);
-
-  return { products, setProducts, colors, setColors, hero, setHero, loading, error, reload };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+  }, [products]);
+  return { products, setProducts };
 }

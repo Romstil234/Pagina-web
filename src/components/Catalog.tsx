@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Star, ShoppingBag, Check } from 'lucide-react';
-import type { Currency, Product, ShirtColor, Size } from '../data';
-import { CATEGORIES, formatPrice } from '../data';
+import type { Currency, Product, ShirtColorName, Size } from '../data';
+import { ALL_SIZES, CATEGORIES, SHIRT_COLORS, formatPrice } from '../data';
 
 interface CatalogProps {
   products: Product[];
-  colors: ShirtColor[];
   currency: Currency;
-  onAdd: (product: Product, color: ShirtColor, size: Size) => void;
+  onAdd: (product: Product, color: ShirtColorName, size: Size) => void;
 }
 
 function discountPct(p: Product): number | null {
@@ -17,19 +16,15 @@ function discountPct(p: Product): number | null {
   return null;
 }
 
-function colorOf(colors: ShirtColor[], name: string): ShirtColor {
-  return colors.find(c => c.name === name) ?? { id: name, name, hex: '#CCCCCC' };
-}
-
-function ProductCard({ product, colors, currency, onAdd }: { product: Product; colors: ShirtColor[]; currency: Currency; onAdd: CatalogProps['onAdd'] }) {
-  const [colorIdx, setColorIdx] = useState(0);
+function ProductCard({ product, currency, onAdd }: { product: Product; currency: Currency; onAdd: CatalogProps['onAdd'] }) {
+  const [color, setColor] = useState<ShirtColorName>(product.colors[0]);
   const [size, setSize] = useState<Size>(product.sizes[0]);
   const [added, setAdded] = useState(false);
   const pct = discountPct(product);
   const finalPrice = pct != null ? product.promoPrice! : product.price;
 
   const handleAdd = () => {
-    onAdd(product, colorOf(colors, product.colors[colorIdx] ?? ''), size);
+    onAdd(product, color, size);
     setAdded(true);
     setTimeout(() => setAdded(false), 1200);
   };
@@ -87,32 +82,27 @@ function ProductCard({ product, colors, currency, onAdd }: { product: Product; c
           )}
         </div>
 
-        {product.colors.length > 0 && (
-          <div className="mt-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-mocha mb-1.5">Color</p>
-            <div className="flex flex-wrap gap-1.5">
-              {product.colors.map((c, i) => {
-                const col = colorOf(colors, c);
-                return (
-                  <button
-                    key={c}
-                    onClick={() => setColorIdx(i)}
-                    title={c}
-                    aria-label={c}
-                    className={`w-7 h-7 rounded-full border-2 transition-all ${
-                      colorIdx === i ? 'border-brand scale-110 shadow-card' : 'border-border hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: col.hex }}
-                  />
-                );
-              })}
-            </div>
+        <div className="mt-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-mocha mb-1.5">Color</p>
+          <div className="flex flex-wrap gap-1.5">
+            {product.colors.map(c => (
+              <button
+                key={c}
+                onClick={() => setColor(c)}
+                title={c}
+                aria-label={c}
+                className={`w-7 h-7 rounded-full border-2 transition-all ${
+                  color === c ? 'border-brand scale-110 shadow-card' : 'border-border hover:scale-105'
+                }`}
+                style={{ backgroundColor: SHIRT_COLORS[c].hex }}
+              />
+            ))}
           </div>
-        )}
+        </div>
 
         <div className="mt-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-mocha mb-1.5">Talla</p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex gap-1.5">
             {product.sizes.map(s => (
               <button
                 key={s}
@@ -131,9 +121,9 @@ function ProductCard({ product, colors, currency, onAdd }: { product: Product; c
 
         <button
           onClick={handleAdd}
-          disabled={!product.available || product.colors.length === 0}
+          disabled={!product.available}
           className={`mt-4 w-full flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all ${
-            !product.available || product.colors.length === 0
+            !product.available
               ? 'bg-sand text-mocha/60 cursor-not-allowed'
               : added
                 ? 'bg-olive text-white'
@@ -155,7 +145,7 @@ function ProductCard({ product, colors, currency, onAdd }: { product: Product; c
   );
 }
 
-export default function Catalog({ products, colors, currency, onAdd }: CatalogProps) {
+export default function Catalog({ products, currency, onAdd }: CatalogProps) {
   const [active, setActive] = useState<string>('Todos');
   const filtered = useMemo(
     () => (active === 'Todos' ? products : products.filter(p => p.category === active)),
@@ -193,7 +183,7 @@ export default function Catalog({ products, colors, currency, onAdd }: CatalogPr
       ) : (
         <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map(p => (
-            <ProductCard key={p.id} product={p} colors={colors} currency={currency} onAdd={onAdd} />
+            <ProductCard key={p.id} product={p} currency={currency} onAdd={onAdd} />
           ))}
         </div>
       )}
