@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { X, Trash2, Minus, Plus, Copy, Check, MessageCircle, Banknote, Smartphone, KeyRound, Building2, Shirt as ShirtIcon, Download, FileText, Briefcase } from 'lucide-react';
 import type { CartItem, Currency } from '../data';
-import { BREB_KEY, NEQUI_PHONE, SHIRT_COLORS, formatPrice, whatsappLink } from '../data';
+import { BREB_KEY, NEQUI_PHONE, formatPrice, whatsappLink } from '../data';
+import type { ShirtColor } from '../data';
 import { supabase } from '../lib/supabase';
 import QRCode from './QRCode';
 
@@ -13,6 +14,7 @@ interface CartProps {
   items: CartItem[];
   currency: Currency;
   subtotal: number;
+  colors: ShirtColor[];
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
   clear: () => void;
@@ -37,7 +39,7 @@ function CopyButton({ value }: { value: string }) {
   );
 }
 
-export default function Cart({ open, onClose, items, currency, subtotal, setQty, remove, clear }: CartProps) {
+export default function Cart({ open, onClose, items, currency, subtotal, colors, setQty, remove, clear }: CartProps) {
   const [method, setMethod] = useState<PayMethod>('nequi');
   const [isCompany, setIsCompany] = useState(false);
   const [companyName, setCompanyName] = useState('');
@@ -105,12 +107,14 @@ export default function Cart({ open, onClose, items, currency, subtotal, setQty,
               items.map(item => (
                 <div key={item.key} className="bg-white rounded-2xl border border-border p-3 flex gap-3">
                   <div className="w-14 h-16 rounded-lg bg-sand overflow-hidden shrink-0 grid place-items-center">
-                    {item.image ? (
+                    {item.preview ? (
+                      <img src={item.preview} alt={`Vista previa ${item.name}`} className="w-full h-full object-cover" />
+                    ) : item.image ? (
                       <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                     ) : item.mockup ? (
                       <span
                         className="w-8 h-10 rounded border border-black/10"
-                        style={{ backgroundColor: SHIRT_COLORS[item.mockup.base].hex }}
+                        style={{ backgroundColor: colors.find(c => c.name === item.mockup!.base)?.hex ?? '#CCCCCC' }}
                       />
                     ) : (
                       <ShirtIcon className="w-6 h-6 text-mocha/50" />
