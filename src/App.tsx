@@ -12,7 +12,7 @@ import type { Currency, ShirtColorName, Size } from './data';
 import { formatPrice } from './data';
 
 export default function App() {
-  const { products, setProducts, hero, setHero } = useProducts();
+  const { products, setProducts } = useProducts();
   const { items, add, setQty, remove, clear, subtotal } = useCart();
   const [currency, setCurrency] = useState<Currency>('COP');
   const [cartOpen, setCartOpen] = useState(false);
@@ -52,13 +52,7 @@ export default function App() {
         onOpenAdmin={() => setAdminOpen(true)}
       />
       <main>
-        <Hero
-          config={hero}
-          featured={featured}
-          products={products}
-          currency={currency}
-          onBuyNow={p => addProduct(p, p.colors[0], p.sizes[0])}
-        />
+        <Hero featured={featured} />
         <Catalog products={products} currency={currency} onAdd={addProduct} />
         <Customizer
           currency={currency}
@@ -99,14 +93,7 @@ export default function App() {
         remove={remove}
         clear={clear}
       />
-      <Admin
-        open={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        products={products}
-        setProducts={setProducts}
-        hero={hero}
-        setHero={setHero}
-      />
+      <Admin open={adminOpen} onClose={() => setAdminOpen(false)} products={products} setProducts={setProducts} />
 
       {cartCount > 0 && !cartOpen && (
         <button

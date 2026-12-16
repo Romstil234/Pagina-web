@@ -14,18 +14,11 @@ interface ShirtMockupProps {
   view: 'Frente' | 'Espalda';
   placement: PlacementId;
   scale: number; // 15..100
-  rotation?: number; // degrees, -45..45
-  offsetX?: number; // -1..1 fraction of zone width
-  offsetY?: number; // -1..1 fraction of zone height
   text: string;
   font: string;
   ink: string;
   image?: string | null;
   showGuides: boolean;
-  onImagePointerDown?: (e: React.PointerEvent) => void;
-  onTextPointerDown?: (e: React.PointerEvent) => void;
-  onPointerMove?: (e: React.PointerEvent) => void;
-  onPointerUp?: (e: React.PointerEvent) => void;
 }
 
 function zoneRect(id: PlacementId) {
@@ -47,18 +40,11 @@ export default function ShirtMockup({
   view,
   placement,
   scale,
-  rotation = 0,
-  offsetX = 0,
-  offsetY = 0,
   text,
   font,
   ink,
   image,
   showGuides,
-  onImagePointerDown,
-  onTextPointerDown,
-  onPointerMove,
-  onPointerUp,
 }: ShirtMockupProps) {
   const fill = color.hex;
   const seam = color.dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.14)';
@@ -96,15 +82,12 @@ export default function ShirtMockup({
   const cx = zone.x + zone.w / 2;
   const cy = zone.y + zone.h / 2;
 
-  // Design box: scale fraction of the zone, capped to the zone itself,
-  // centered on the zone center + the user's drag offset.
+  // Design box: scale fraction of the zone, capped to the zone itself, centered on (cx, cy)
   const s = scale / 100;
   const boxW = zone.w * s;
   const boxH = zone.h * s;
-  const ccx = cx + (offsetX * zone.w) / 2;
-  const ccy = cy + (offsetY * zone.h) / 2;
-  const boxX = ccx - boxW / 2;
-  const boxY = ccy - boxH / 2;
+  const boxX = cx - boxW / 2;
+  const boxY = cy - boxH / 2;
 
   // For image + text together: image ~70% height on top, text ~30% below
   const hasImage = Boolean(image);
@@ -127,7 +110,8 @@ export default function ShirtMockup({
     }
   }, [text, font, scale, boxW, imgH]);
 
-  // Shrink font until the text fits inside the design box
+  // Shrink font until the text fits inside the design box (max 3 passes isn't enough for
+  // long strings, so compute the ratio directly and re-render)
   const fits = textMetrics.width > 0 && textMetrics.width <= boxW * 0.98 && textMetrics.height <= boxH * 0.98;
   const fontRatio = fits || textMetrics.width === 0 ? 1 : Math.min((boxW * 0.98) / textMetrics.width, (boxH * 0.98) / textMetrics.height);
 
@@ -135,19 +119,14 @@ export default function ShirtMockup({
   const baseFontSize = Math.min(maxFontSize, imgH * 0.4, textH > 0 ? textH * 0.8 : boxH * 0.4);
   const fontSize = baseFontSize * (fits ? 1 : Math.max(0.05, fontRatio));
 
-  const grabStyle = { cursor: 'grab' } as const;
-
   return (
     <div className="relative mx-auto w-full max-w-sm" style={{ aspectRatio: `${VB_W} / ${VB_H}`, containerType: 'inline-size' }}>
       <svg
         viewBox={`0 0 ${VB_W} ${VB_H}`}
-        className="absolute inset-0 w-full h-full transition-colors duration-300 touch-none"
+        className="absolute inset-0 w-full h-full transition-colors duration-300"
         role="img"
         aria-label={`Camiseta color ${color.name}, vista ${view}`}
         style={{ filter: 'drop-shadow(0 14px 22px rgba(44,36,30,0.22))' }}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerLeave={onPointerUp}
       >
         <defs>
           <linearGradient id="shirtShade" x1="0" y1="0" x2="1" y2="0">
@@ -207,40 +186,34 @@ export default function ShirtMockup({
               strokeDasharray="5 4"
             />
           )}
-          <g transform={rotation ? `rotate(${rotation} ${ccx} ${ccy})` : undefined}>
-            {hasImage && (
-              <image
-                href={image ?? undefined}
-                x={boxX}
-                y={boxY}
-                width={boxW}
-                height={imgH}
-                preserveAspectRatio="xMidYMid meet"
-                style={grabStyle}
-                onPointerDown={onImagePointerDown}
-              />
-            )}
-            {hasText && (
-              <text
-                ref={textRef}
-                x={ccx}
-                y={hasImage ? textY + textH / 2 : ccy}
-                textAnchor="middle"
-                dominantBaseline="central"
-                style={{
-                  fontFamily: font,
-                  fill: ink,
-                  fontSize,
-                  fontWeight: 700,
-                  whiteSpace: 'pre',
-                  cursor: onTextPointerDown ? 'grab' : undefined,
-                }}
-                onPointerDown={onTextPointerDown}
-              >
-                {text}
-              </text>
-            )}
-          </g>
+          {hasImage && (
+            <image
+              href={image ?? undefined}
+              x={boxX}
+              y={boxY}
+              width={boxW}
+              height={imgH}
+              preserveAspectRatio="xMidYMid meet"
+            />
+          )}
+          {hasText && (
+            <text
+              ref={textRef}
+              x={cx}
+              y={hasImage ? textY + textH / 2 : cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              style={{
+                fontFamily: font,
+                fill: ink,
+                fontSize,
+                fontWeight: 700,
+                whiteSpace: 'pre',
+              }}
+            >
+              {text}
+            </text>
+          )}
         </g>
       </svg>
     </div>
