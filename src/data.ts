@@ -32,8 +32,15 @@ export interface CartItem {
   price: number; // COP
   qty: number;
   image?: string;
+  preview?: string; // rendered snapshot of the customized design (data URL)
   mockup?: { base: ShirtColorName; image?: string; text: string; font: string; ink: string };
 }
+
+/** What the homepage top section shows: default design, a featured product, or a promo banner. */
+export type HeroConfig =
+  | { mode: 'default' }
+  | { mode: 'producto'; productId: string }
+  | { mode: 'promocion'; image: string; title: string; text: string };
 
 export interface DTFPlacement {
   id: string;

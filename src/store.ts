@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import type { Product } from './data';
+import { useCallback, useEffect, useState } from 'react';
+import type { HeroConfig, Product } from './data';
+import { fetchSetting, saveSetting } from './lib/adminApi';
 
 const STORAGE_KEY = 'romstil_catalog_v1';
 
@@ -109,8 +110,33 @@ export function loadProducts(): Product[] {
 
 export function useProducts() {
   const [products, setProducts] = useState<Product[]>(() => loadProducts());
+  const [hero, setHero] = useState<HeroConfig>({ mode: 'default' });
+  const [heroLoaded, setHeroLoaded] = useState(false);
+
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
   }, [products]);
-  return { products, setProducts };
+
+  // Portada config lives in Supabase so every visitor sees the same homepage.
+  useEffect(() => {
+    let active = true;
+    fetchSetting<HeroConfig>('portada')
+      .then(v => {
+        if (active && v) setHero(v);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setHeroLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveHero = useCallback(async (h: HeroConfig) => {
+    setHero(h);
+    await saveSetting('portada', h);
+  }, []);
+
+  return { products, setProducts, hero, setHero: saveHero, heroLoaded };
 }

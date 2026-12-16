@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { Product } from '../data';
 
 export interface StockRow {
   product_id: string;
@@ -134,4 +135,83 @@ export async function registerSale(input: RegisterSaleInput): Promise<SaleRow> {
 export async function voidSale(saleId: string): Promise<void> {
   const { error } = await client().rpc('void_sale', { p_sale_id: saleId });
   if (error) throw error;
+}
+
+// ---------- Catalog (public products table) ----------
+
+function fromRow(row: Record<string, unknown>): Product {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    category: String(row.category) as Product['category'],
+    price: Number(row.price_cop),
+    promoPrice: row.promo_price_cop == null ? null : Number(row.promo_price_cop),
+    tag: row.tag == null ? undefined : String(row.tag),
+    image: String(row.image),
+    colors: Array.isArray(row.colors) ? (row.colors as string[]) : [],
+    sizes: Array.isArray(row.sizes) ? (row.sizes as Product['sizes']) : ['S', 'M', 'L', 'XL'],
+    rating: Number(row.rating ?? 4.8),
+    reviews: Number(row.reviews ?? 0),
+    available: row.available !== false,
+  };
+}
+
+export async function fetchCatalog(): Promise<Product[]> {
+  const { data, error } = await client()
+    .from('products')
+    .select('*')
+    .order('position')
+    .order('name');
+  if (error) throw error;
+  return (data ?? []).map(fromRow);
+}
+
+export async function saveCatalog(products: Product[]): Promise<void> {
+  const rows = products.map((p, i) => ({
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    price_cop: p.price,
+    promo_price_cop: p.promoPrice ?? null,
+    tag: p.tag ?? null,
+    image: p.image,
+    colors: p.colors,
+    sizes: p.sizes,
+    rating: p.rating,
+    reviews: p.reviews,
+    available: p.available,
+    position: i,
+    updated_at: new Date().toISOString(),
+  }));
+  const { error } = await client().from('products').upsert(rows);
+  if (error) throw error;
+}
+
+// ---------- Site settings (portada) ----------
+
+export async function fetchSetting<T>(key: string): Promise<T | null> {
+  const { data, error } = await client()
+    .from('site_settings')
+    .select('value')
+    .eq('key', key)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? (data.value as T) : null;
+}
+
+export async function saveSetting(key: string, value: unknown): Promise<void> {
+  const { error } = await client()
+    .from('site_settings')
+    .upsert({ key, value, updated_at: new Date().toISOString() });
+  if (error) throw error;
+}
+
+// ---------- Media uploads (portada promo image) ----------
+
+export async function uploadPromoImage(file: File): Promise<string> {
+  const ext = file.name.split('.').pop() || 'jpg';
+  const path = `promo-${Date.now()}.${ext}`;
+  const { error } = await client().storage.from('media').upload(path, file, { upsert: true });
+  if (error) throw error;
+  return client().storage.from('media').getPublicUrl(path).data.publicUrl;
 }
